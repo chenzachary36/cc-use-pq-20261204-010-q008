@@ -57,6 +57,38 @@ export function verifyDesk(s, actor, anchor) {
     (p.resolution='replaced' AND (r.id IS NULL OR r.predecessor<>a.release_id OR NOT EXISTS (
       SELECT 1 FROM result_receipt verified WHERE verified.release_id=r.id AND verified.at<=p.at)))
     OR (p.resolution='removed' AND p.successor IS NOT NULL)`, 'receipt_response_integrity');
+  observe(s, `SELECT w.id FROM conflict_warrant w JOIN release r ON r.id=w.release_id
+    JOIN opinion o ON o.id=w.opinion_id JOIN case_file f ON f.id=w.case_id
+    JOIN operator i ON i.id=w.inspector AND i.role='auditor'
+    JOIN operator e ON e.id=w.representative AND e.role='intake'
+    WHERE o.case_id<>w.case_id OR r.case_id<>w.case_id OR w.starts>=w.ends
+    OR w.ends-w.starts>2592000000 OR w.created_at>w.starts
+    OR (w.chair_approver IS NULL) <> (w.chair_at IS NULL)
+    OR (w.independent_approver IS NULL) <> (w.approver_at IS NULL)
+    OR (w.chair_at IS NOT NULL AND (w.chair_at>=w.ends OR w.chair_at<w.created_at))
+    OR (w.approver_at IS NOT NULL AND (w.approver_at>=w.ends OR w.approver_at<w.chair_at
+      OR w.independent_approver=w.chair_approver OR w.chair_approver IS NULL))`, 'conflict_warrant_integrity');
+  observe(s, `SELECT k.warrant_id FROM conflict_check k JOIN conflict_warrant w ON w.id=k.warrant_id
+    JOIN opinion o ON o.id=k.opinion_id WHERE k.opinion_id<>w.opinion_id OR k.candidate_school<>w.candidate_school
+    OR k.inspector<>w.inspector OR k.checked_at<w.starts OR k.checked_at>=w.ends
+    OR w.independent_approver IS NULL OR k.matched<>IIF(o.school_id=k.candidate_school,1,0)`, 'conflict_check_integrity');
+  const checks = s.all('SELECT * FROM conflict_check ORDER BY warrant_id');
+  for (const check of checks) {
+    const warrant = s.get('SELECT * FROM conflict_warrant WHERE id=?', check.warrant_id);
+    need(digest({ warrant: warrant.id, release: warrant.release_id, opinion: warrant.opinion_alias,
+      candidateSchool: warrant.candidate_school }) === check.scope_digest,
+    'conflict_check_integrity', '受限核对实际访问范围的记录与许可不一致');
+  }
+  observe(s, `SELECT n.warrant_id FROM conflict_resolution n JOIN conflict_warrant w ON w.id=n.warrant_id
+    JOIN conflict_check k ON k.warrant_id=w.id JOIN operator c ON c.id=n.chair AND c.role='chair'
+    WHERE n.resolved_at<k.checked_at OR n.need_rereview<>IIF(n.outcome='confirmed',1,0)
+    OR (n.outcome='confirmed' AND k.matched<>1) OR (n.outcome='cleared' AND k.matched<>0)`, 'conflict_resolution_integrity');
+  observe(s, `SELECT w.id FROM conflict_warrant w JOIN conflict_resolution n ON n.warrant_id=w.id
+    JOIN conflict_check k ON k.warrant_id=w.id WHERE n.outcome='confirmed' AND (
+      NOT EXISTS (SELECT 1 FROM opinion o WHERE o.id=w.opinion_id AND o.disputed_at IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM endorsement e JOIN release r ON r.id=e.release_id
+        WHERE e.opinion_id=w.opinion_id AND r.restricted_at IS NULL AND r.superseded_at IS NULL))`,
+  'conflict_disposition_integrity');
   const releases = s.all('SELECT * FROM release ORDER BY id');
   for (const release of releases) {
     need(digest(JSON.parse(release.body)) === release.seal, 'release_integrity', '签发摘要不匹配');

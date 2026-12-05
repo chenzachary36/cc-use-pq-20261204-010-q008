@@ -171,6 +171,45 @@ CREATE TABLE IF NOT EXISTS receipt_response (
   successor TEXT REFERENCES release(id),
   note TEXT NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS conflict_warrant (
+  id TEXT PRIMARY KEY,
+  release_id TEXT NOT NULL REFERENCES release(id),
+  opinion_id TEXT NOT NULL REFERENCES opinion(id),
+  case_id TEXT NOT NULL REFERENCES case_file(id),
+  opinion_alias TEXT NOT NULL,
+  candidate_school TEXT NOT NULL REFERENCES school(id),
+  inspector TEXT NOT NULL REFERENCES operator(id),
+  representative TEXT NOT NULL REFERENCES operator(id),
+  reason TEXT NOT NULL,
+  starts INTEGER NOT NULL,
+  ends INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  chair_approver TEXT REFERENCES operator(id),
+  chair_at INTEGER,
+  independent_approver TEXT REFERENCES operator(id),
+  approver_at INTEGER,
+  CHECK (starts < ends)
+) STRICT;
+CREATE TABLE IF NOT EXISTS conflict_check (
+  warrant_id TEXT PRIMARY KEY REFERENCES conflict_warrant(id),
+  opinion_id TEXT NOT NULL REFERENCES opinion(id),
+  candidate_school TEXT NOT NULL REFERENCES school(id),
+  inspector TEXT NOT NULL REFERENCES operator(id),
+  matched INTEGER NOT NULL CHECK (matched IN (0, 1)),
+  scope_digest TEXT NOT NULL,
+  request TEXT NOT NULL UNIQUE,
+  checked_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS conflict_resolution (
+  warrant_id TEXT PRIMARY KEY REFERENCES conflict_warrant(id),
+  outcome TEXT NOT NULL CHECK (outcome IN ('confirmed','cleared')),
+  need_rereview INTEGER NOT NULL CHECK (need_rereview IN (0, 1)),
+  limited TEXT NOT NULL,
+  chair TEXT NOT NULL REFERENCES operator(id),
+  request TEXT NOT NULL UNIQUE,
+  note TEXT NOT NULL,
+  resolved_at INTEGER NOT NULL
+) STRICT;
 CREATE TABLE IF NOT EXISTS journal (
   seq INTEGER PRIMARY KEY,
   request TEXT NOT NULL UNIQUE,

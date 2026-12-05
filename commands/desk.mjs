@@ -20,6 +20,10 @@ import { roundDocket } from '../results/docket.mjs';
 import { acceptRelease, receiptInbox, respondToRestriction } from '../results/delivery.mjs';
 import { publish, releasePacket, verifyRelease } from '../results/releases.mjs';
 import { discontinue, withdrawCase } from '../results/incidents.mjs';
+import {
+  approveConflictCheck, conflictOutcomeView, conflictWarrantView,
+  openConflictCheck, performConflictCheck, resolveConflictCheck,
+} from '../results/conflicts.mjs';
 
 const requests = new Map([
   ['initialize', initialize], ['invite', invite], ['prove-candidate', proveCandidate],
@@ -29,6 +33,8 @@ const requests = new Map([
   ['expire-round-seats', expireRoundSeats], ['open-seat', openSeat], ['view-material', authorizeDisclosure],
   ['file-opinion', fileOpinion], ['publish', publish],
   ['accept-release', acceptRelease], ['respond-to-restriction', respondToRestriction],
+  ['open-conflict-check', openConflictCheck], ['approve-conflict-check', approveConflictCheck],
+  ['perform-conflict-check', performConflictCheck], ['resolve-conflict-check', resolveConflictCheck],
 ]);
 
 const views = new Map([
@@ -37,6 +43,7 @@ const views = new Map([
   ['opinion-proof', opinionProof], ['release', releasePacket], ['verify-release', verifyRelease],
   ['access-history', accessHistory], ['docket', roundDocket], ['receipt-inbox', receiptInbox],
   ['availability', openRoster], ['case-history', caseHistory],
+  ['conflict-warrant', conflictWarrantView], ['conflict-outcomes', conflictOutcomeView],
 ]);
 
 const help = [
